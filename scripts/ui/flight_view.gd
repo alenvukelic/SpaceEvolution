@@ -342,7 +342,7 @@ func _simulation_step(delta: float) -> void:
     sim["angular_velocity"] *= clamp(1.0 - delta * 0.35, 0.0, 1.0)
     sim["angle"] = float(sim["angle"]) + float(sim["angular_velocity"]) * delta
 
-    var gravity_accel: Vector2 = -(sim["position"] as Vector2).normalized() * G0 * pow(EARTH_RADIUS / radius, 2.0)
+    var gravity_accel: Vector2 = (sim["position"] as Vector2).normalized() * G0 * pow(EARTH_RADIUS / radius, 2.0)
     var thrust_accel: Vector2 = forward * (thrust_total * float(sim["throttle"]) / max(mass, 0.1))
     var rcs_accel: Vector2 = Vector2.ZERO
     if bool(sim["rcs_on"]):
@@ -494,13 +494,17 @@ func _draw_spacecraft_view() -> void:
     var craft_scale: float = 2.1 * spacecraft_zoom
     var craft_dimensions: Dictionary = _get_craft_draw_dimensions(craft_scale)
 
-    var ground_y: float = size.y * 0.85
-    if altitude > 10.0:
-        ground_y = clamp(size.y * 0.85 - altitude * 0.12 * spacecraft_zoom, size.y * 0.3, size.y * 0.9)
+    var ground_y: float = size.y * 0.88
+    if altitude > 5.0:
+        ground_y = clamp(size.y * 0.88 - altitude * 0.15 * spacecraft_zoom, size.y * 0.25, size.y * 0.92)
 
-    var craft_center: Vector2 = size * Vector2(0.50, 0.44)
-    if bool(sim["landed"]) and altitude < 10.0:
-        craft_center.y = ground_y - float(craft_dimensions["total_height"]) * 0.5 - 2.0
+    var craft_center: Vector2 = size * Vector2(0.50, 0.42)
+
+    # Always position rocket on ground when landed (not floating in air)
+    if bool(sim["landed"]):
+        var rocket_bottom_y: float = ground_y - 4.0
+        var total_visual_height: float = float(craft_dimensions["total_height"])
+        craft_center.y = rocket_bottom_y - total_visual_height * 0.5
 
     var stars_alpha: float = clamp(1.0 - density * 1.2, 0.0, 1.0)
     for star_index in range(22):
@@ -521,9 +525,6 @@ func _draw_spacecraft_view() -> void:
             for i in range(5):
                 var marker_x := (float(i) / 5.0) * size.x + 50.0
                 draw_circle(Vector2(marker_x, ground_y + 4.0), 2.0, Color(0.5, 0.48, 0.42, 0.6))
-
-    if bool(sim["landed"]):
-        craft_center.y = ground_y - float(craft_dimensions["total_height"]) * 0.5 - 2.0
 
     _draw_craft_shape(craft_center, craft_scale)
 
