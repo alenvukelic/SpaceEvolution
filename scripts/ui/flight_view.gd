@@ -358,19 +358,14 @@ func _simulation_step(delta: float) -> void:
         drag_accel = -velocity.normalized() * density * speed * speed * drag_coeff * 0.0000014 / max(mass, 0.1)
 
     var was_landed: bool = bool(sim["landed"])
-    var moving_up: bool = velocity.y < 0  # negative Y = up on screen
+    var moving_up: bool = velocity.y < 0
 
     if was_landed:
-        # On ground: NO gravity, only thrust accelerates the rocket
+        # On ground: no gravity, only thrust (exactly like Python simulator!)
         velocity += (thrust_accel + rcs_accel) * delta
     else:
-        # In air: gravity always pulls down (positive Y)
-        if moving_up:
-            # Going up - can still add thrust but gravity reduces it
-            velocity += (thrust_accel - gravity_accel + rcs_accel + drag_accel) * delta
-        else:
-            # Falling down - gravity accelerates the fall
-            velocity += (-gravity_accel + thrust_accel + rcs_accel + drag_accel) * delta
+        # In air: thrust - gravity (exactly like Python simulator!)
+        velocity += (thrust_accel - gravity_accel + rcs_accel + drag_accel) * delta
 
     var position: Vector2 = sim["position"]
     position += velocity * delta
@@ -380,21 +375,23 @@ func _simulation_step(delta: float) -> void:
 
     if altitude <= 0.0:
         position = Vector2(0.0, -EARTH_RADIUS)
-        # Ground collision
+        
         if velocity.y < -2.0:
             # Moving up fast enough - take off!
             sim["landed"] = false
         elif velocity.y > 2.0:
-            # Falling fast - crash or land
+            # Falling fast - check for crash
             if velocity.length() > 28.0:
                 sim["crashed"] = true
-            sim["landed"] = true
-            velocity = Vector2.ZERO
+                velocity = Vector2.ZERO
+            else:
+                sim["landed"] = true
+                velocity = Vector2.ZERO
         elif moving_up:
-            # Slow upward - keep going
+            # Slow upward movement - still flying
             sim["landed"] = false
         else:
-            # Stationary on ground
+            # On ground - stationary
             sim["landed"] = true
             velocity = Vector2.ZERO
     else:
