@@ -358,17 +358,19 @@ func _simulation_step(delta: float) -> void:
         drag_accel = -velocity.normalized() * density * speed * speed * drag_coeff * 0.0000014 / max(mass, 0.1)
 
     var was_landed: bool = bool(sim["landed"])
-    var moving_up: bool = velocity.y < -0.5
+    var moving_up: bool = velocity.y < 0  # negative Y = up on screen
 
     if was_landed:
-        # On ground: only thrust and RCS can move the rocket
+        # On ground: NO gravity, only thrust accelerates the rocket
         velocity += (thrust_accel + rcs_accel) * delta
-    elif moving_up:
-        # Going up: thrust only, no gravity (let momentum carry us)
-        velocity += (thrust_accel + rcs_accel + drag_accel) * delta
     else:
-        # Falling: gravity, thrust, RCS, drag all apply
-        velocity += (gravity_accel + thrust_accel + rcs_accel + drag_accel) * delta
+        # In air: gravity always pulls down (positive Y)
+        if moving_up:
+            # Going up - can still add thrust but gravity reduces it
+            velocity += (thrust_accel - gravity_accel + rcs_accel + drag_accel) * delta
+        else:
+            # Falling down - gravity accelerates the fall
+            velocity += (-gravity_accel + thrust_accel + rcs_accel + drag_accel) * delta
 
     var position: Vector2 = sim["position"]
     position += velocity * delta
@@ -378,17 +380,18 @@ func _simulation_step(delta: float) -> void:
 
     if altitude <= 0.0:
         position = Vector2(0.0, -EARTH_RADIUS)
-        # Only take off if moving UP fast enough
-        if velocity.y < -5.0:
+        # Ground collision
+        if velocity.y < -2.0:
+            # Moving up fast enough - take off!
             sim["landed"] = false
-        elif velocity.y > 1.0:
-            # Landing (falling fast) - crash or land
+        elif velocity.y > 2.0:
+            # Falling fast - crash or land
             if velocity.length() > 28.0:
                 sim["crashed"] = true
             sim["landed"] = true
             velocity = Vector2.ZERO
-        elif velocity.y < 0.0:
-            # Moving up but not fast enough - keep momentum, don't reset!
+        elif moving_up:
+            # Slow upward - keep going
             sim["landed"] = false
         else:
             # Stationary on ground
