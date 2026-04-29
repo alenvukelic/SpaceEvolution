@@ -40,11 +40,7 @@ func reset_design_to_default() -> void:
     current_design = [
         _make_part_instance("engine_basic", 0),
         _make_part_instance("tank_medium", 0),
-        _make_part_instance("decoupler_small", 0),
-        _make_part_instance("engine_vacuum", 1),
-        _make_part_instance("tank_small", 1),
-        _make_part_instance("capsule_basic", 1),
-        _make_part_instance("nose_cone_small", 1)
+        _make_part_instance("nose_cone_small", 0)
     ]
 
 

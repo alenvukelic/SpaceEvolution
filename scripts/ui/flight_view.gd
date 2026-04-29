@@ -358,6 +358,7 @@ func _simulation_step(delta: float) -> void:
         drag_accel = -velocity.normalized() * density * speed * speed * drag_coeff * 0.0000014 / max(mass, 0.1)
 
     velocity += (gravity_accel + thrust_accel + rcs_accel + drag_accel) * delta
+
     var position: Vector2 = sim["position"]
     position += velocity * delta
 
@@ -365,16 +366,19 @@ func _simulation_step(delta: float) -> void:
     altitude = radius - EARTH_RADIUS
     if altitude <= 0.0:
         var surface_normal: Vector2 = position.normalized()
-        position = surface_normal * (EARTH_RADIUS + 0.1)
-        var impact_speed: float = velocity.length()
-        var surface_speed: Vector2 = velocity - surface_normal * velocity.dot(surface_normal)
-        velocity = surface_speed * 0.88
-        sim["landed"] = impact_speed < 12.0
-        if impact_speed >= 28.0:
-            sim["crashed"] = true
-            _damage_all_parts()
-        elif impact_speed >= 18.0:
-            _damage_hottest_part()
+        position = surface_normal * (EARTH_RADIUS + 0.5)
+        var vertical_speed: float = -velocity.dot(surface_normal)
+
+        if vertical_speed < -2.0:
+            velocity = velocity - surface_normal * vertical_speed * 0.3
+
+        if vertical_speed > 0.5:
+            sim["landed"] = false
+        elif vertical_speed >= -0.5:
+            sim["landed"] = true
+            velocity = Vector2.ZERO
+        else:
+            sim["landed"] = false
     else:
         sim["landed"] = false
 
@@ -489,9 +493,14 @@ func _draw_spacecraft_view() -> void:
 
     var craft_scale: float = 2.1 * spacecraft_zoom
     var craft_dimensions: Dictionary = _get_craft_draw_dimensions(craft_scale)
+
+    var ground_y: float = size.y * 0.85
+    if altitude > 10.0:
+        ground_y = clamp(size.y * 0.85 - altitude * 0.12 * spacecraft_zoom, size.y * 0.3, size.y * 0.9)
+
     var craft_center: Vector2 = size * Vector2(0.50, 0.44)
-    var ground_offset: float = clamp(altitude * 0.15 * spacecraft_zoom, -size.y * 0.5, size.y * 0.35)
-    var ground_y: float = size.y * 0.78 - ground_offset
+    if bool(sim["landed"]) and altitude < 10.0:
+        craft_center.y = ground_y - float(craft_dimensions["total_height"]) * 0.5 - 2.0
 
     var stars_alpha: float = clamp(1.0 - density * 1.2, 0.0, 1.0)
     for star_index in range(22):
