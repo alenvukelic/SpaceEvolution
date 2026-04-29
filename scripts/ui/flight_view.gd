@@ -358,9 +358,12 @@ func _simulation_step(delta: float) -> void:
         drag_accel = -velocity.normalized() * density * speed * speed * drag_coeff * 0.0000014 / max(mass, 0.1)
 
     var was_landed: bool = bool(sim["landed"])
+
     if was_landed:
-        velocity = Vector2.ZERO
+        # On ground: only thrust and RCS can move the rocket
+        velocity += (thrust_accel + rcs_accel) * delta
     else:
+        # In air: gravity, thrust, RCS, drag all apply
         velocity += (gravity_accel + thrust_accel + rcs_accel + drag_accel) * delta
 
     var position: Vector2 = sim["position"]
