@@ -357,7 +357,11 @@ func _simulation_step(delta: float) -> void:
         var drag_coeff: float = _average_drag_modifier() * cross_section
         drag_accel = -velocity.normalized() * density * speed * speed * drag_coeff * 0.0000014 / max(mass, 0.1)
 
-    velocity += (gravity_accel + thrust_accel + rcs_accel + drag_accel) * delta
+    var was_landed: bool = bool(sim["landed"])
+    if was_landed:
+        velocity = Vector2.ZERO
+    else:
+        velocity += (gravity_accel + thrust_accel + rcs_accel + drag_accel) * delta
 
     var position: Vector2 = sim["position"]
     position += velocity * delta
