@@ -342,7 +342,7 @@ func _simulation_step(delta: float) -> void:
     sim["angular_velocity"] *= clamp(1.0 - delta * 0.35, 0.0, 1.0)
     sim["angle"] = float(sim["angle"]) + float(sim["angular_velocity"]) * delta
 
-    var gravity_accel: Vector2 = (sim["position"] as Vector2).normalized() * G0 * pow(EARTH_RADIUS / radius, 2.0)
+    var gravity_accel: Vector2 = Vector2.DOWN * G0
     var thrust_accel: Vector2 = forward * (thrust_total * float(sim["throttle"]) / max(mass, 0.1))
     var rcs_accel: Vector2 = Vector2.ZERO
     if bool(sim["rcs_on"]):
