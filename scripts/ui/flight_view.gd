@@ -323,13 +323,17 @@ func _simulation_step(delta: float) -> void:
     var thrust_total: float = float(engine_data["thrust"]) if bool(sim["engines_on"]) else 0.0
     var average_isp: float = float(engine_data["isp"])
 
-    if thrust_total > 0.0 and float(sim["fuel_mass"]) > 0.0:
-        var fuel_rate: float = thrust_total / max(average_isp * G0, 0.001)
-        var requested_fuel: float = fuel_rate * delta * float(sim["throttle"])
-        var available_ratio: float = min(1.0, float(sim["fuel_mass"]) / max(requested_fuel, 0.0001))
-        sim["fuel_mass"] = max(0.0, float(sim["fuel_mass"]) - requested_fuel)
-        thrust_total *= available_ratio
-    else:
+    # Fuel consumption disabled for testing
+    # if thrust_total > 0.0 and float(sim["fuel_mass"]) > 0.0:
+    #     var fuel_rate: float = thrust_total / max(average_isp * G0, 0.001)
+    #     var requested_fuel: float = fuel_rate * delta * float(sim["throttle"])
+    #     var available_ratio: float = min(1.0, float(sim["fuel_mass"]) / max(requested_fuel, 0.0001))
+    #     sim["fuel_mass"] = max(0.0, float(sim["fuel_mass"]) - requested_fuel)
+    #     thrust_total *= available_ratio
+    # else:
+    #     thrust_total = 0.0
+
+    if thrust_total > 0.0 and float(sim["fuel_mass"]) <= 0.0:
         thrust_total = 0.0
 
     var engine_torque: float = pitch_input * thrust_total * float(sim["throttle"]) * 0.012
@@ -498,8 +502,9 @@ func _draw_spacecraft_view() -> void:
         var twinkle := 0.7 + 0.3 * sin(float(star_index) + float(sim["elapsed"]) * 2.0)
         draw_circle(star, 1.0 + float(star_index % 3) * 0.5, Color(1.0, 1.0, 1.0, (0.4 + 0.15 * float(star_index % 3)) * stars_alpha * twinkle))
 
-    if density > 0.02:
-        _draw_vertical_gradient(Rect2(Vector2(0.0, ground_y), Vector2(size.x, size.y - ground_y)), Color(0.22, 0.20, 0.18, 1.0).lerp(Color(0.42, 0.38, 0.32, 1.0), density), Color(0.50, 0.45, 0.38, 1.0), 10)
+    var show_ground: bool = density > 0.001 or altitude < 100.0
+    if show_ground:
+        _draw_vertical_gradient(Rect2(Vector2(0.0, ground_y), Vector2(size.x, size.y - ground_y)), Color(0.22, 0.20, 0.18, 1.0).lerp(Color(0.42, 0.38, 0.32, 1.0), clamp(density * 2.0, 0.0, 1.0)), Color(0.50, 0.45, 0.38, 1.0), 10)
         draw_line(Vector2(0.0, ground_y), Vector2(size.x, ground_y), Color(0.78, 0.72, 0.62, 0.5), 2.5)
         if altitude < 80.0:
             _draw_launch_pad(craft_center.x, ground_y, float(craft_dimensions["max_width"]))
