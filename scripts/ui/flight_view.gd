@@ -368,21 +368,14 @@ func _simulation_step(delta: float) -> void:
 
     radius = max(1.0, position.length())
     altitude = radius - EARTH_RADIUS
+
     if altitude <= 0.0:
-        var surface_normal: Vector2 = position.normalized()
-        position = surface_normal * (EARTH_RADIUS + 0.5)
-        var vertical_speed: float = -velocity.dot(surface_normal)
-
-        if vertical_speed < -2.0:
-            velocity = velocity - surface_normal * vertical_speed * 0.3
-
-        if vertical_speed > 0.5:
+        position = Vector2(0.0, -EARTH_RADIUS)
+        if velocity.y < -2.0:
             sim["landed"] = false
-        elif vertical_speed >= -0.5:
+        else:
             sim["landed"] = true
             velocity = Vector2.ZERO
-        else:
-            sim["landed"] = false
     else:
         sim["landed"] = false
 
