@@ -1,0 +1,13 @@
+{
+  "files.exclude": {
+    "**/.godot": true,
+    "**/.tools": false
+  },
+  "editor.formatOnSave": false,
+  "files.associations": {
+    "*.gd": "gdscript",
+    "*.tscn": "ini",
+    "*.tres": "ini"
+  },
+  "godotTools.editorPath.godot4": "c:\\Users\\avukelic\\OneDrive\\_BIZ\\DEV\\SpaceEvolution\\.tools\\godot\\Godot_current_win64.exe"
+}
