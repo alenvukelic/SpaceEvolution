@@ -358,12 +358,16 @@ func _simulation_step(delta: float) -> void:
         drag_accel = -velocity.normalized() * density * speed * speed * drag_coeff * 0.0000014 / max(mass, 0.1)
 
     var was_landed: bool = bool(sim["landed"])
+    var moving_up: bool = velocity.y < -0.5
 
     if was_landed:
         # On ground: only thrust and RCS can move the rocket
         velocity += (thrust_accel + rcs_accel) * delta
+    elif moving_up:
+        # Going up: thrust only, no gravity (let momentum carry us)
+        velocity += (thrust_accel + rcs_accel + drag_accel) * delta
     else:
-        # In air: gravity, thrust, RCS, drag all apply
+        # Falling: gravity, thrust, RCS, drag all apply
         velocity += (gravity_accel + thrust_accel + rcs_accel + drag_accel) * delta
 
     var position: Vector2 = sim["position"]
@@ -374,9 +378,20 @@ func _simulation_step(delta: float) -> void:
 
     if altitude <= 0.0:
         position = Vector2(0.0, -EARTH_RADIUS)
-        if velocity.y < -2.0:
+        # Only take off if moving UP fast enough
+        if velocity.y < -5.0:
+            sim["landed"] = false
+        elif velocity.y > 1.0:
+            # Landing (falling fast) - crash or land
+            if velocity.length() > 28.0:
+                sim["crashed"] = true
+            sim["landed"] = true
+            velocity = Vector2.ZERO
+        elif velocity.y < 0.0:
+            # Moving up but not fast enough - keep momentum, don't reset!
             sim["landed"] = false
         else:
+            # Stationary on ground
             sim["landed"] = true
             velocity = Vector2.ZERO
     else:
