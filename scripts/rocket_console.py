@@ -13,6 +13,7 @@ import sys
 from planets import get_body_by_name, PLANETS
 from detect_orbit_state import detect_orbit_state
 from orbit_parameters import compute_orbital_parameters, compute_apoapsis, compute_periapsis
+from pilot_guidance import get_pilot_guidance
 from hud_mode import determine_hud_mode
 
 # ============================================================
@@ -30,8 +31,8 @@ MAX_SAFE_LANDING_SPEED = 5.0  # m/s - safe landing
 CRASH_SPEED = 10.0  # m/s - explosion
 
 # Rocket properties
-DRY_MASS = 1000  # kg
-FUEL_MASS = 500  # kg
+DRY_MASS = 20000  # kg
+FUEL_MASS = 80000  # kg
 
 # ============================================================
 # HELPER FUNCTIONS
@@ -147,6 +148,11 @@ def update_physics(state: dict, dt: float) -> dict:
     g = PLANET_MU / (r * r)
     gravity_force_y = -g * total_mass
     
+    # Centrifugal force from horizontal speed (acts outward, counteracts gravity)
+    v_horizontal_sq = vx * vx
+    centrifugal_acc = v_horizontal_sq / r if r > 0 else 0
+    centrifugal_force = centrifugal_acc * total_mass
+    
     # Thrust
     thrust_force_x = 0
     thrust_force_y = 0
@@ -163,9 +169,9 @@ def update_physics(state: dict, dt: float) -> dict:
         thrust_force_x = ux * thrust_force_mag
         thrust_force_y = uy * thrust_force_mag
     
-    # Net force
+    # Net force (includes centrifugal)
     net_force_x = thrust_force_x
-    net_force_y = gravity_force_y + thrust_force_y
+    net_force_y = gravity_force_y + thrust_force_y + centrifugal_force
     
     # Acceleration
     ax = net_force_x / total_mass
@@ -296,6 +302,7 @@ def update_physics(state: dict, dt: float) -> dict:
         'total_acc_dir': total_acc_dir,
         'ax': ax,
         'ay': ay,
+        'centrifugal_acc': centrifugal_acc,
         'net_force': vector_magnitude(net_force_x, net_force_y),
         'force_heading': force_heading,
         'apogee': apogee,
@@ -350,9 +357,9 @@ def handle_input(state: dict):
         if state['throttle'] == 0:
             state['engine_on'] = False
     elif key == 'a':
-        state['heading'] = (state['heading'] - 10) % 360
+        state['heading'] = (state['heading'] - 1) % 360
     elif key == 'd':
-        state['heading'] = (state['heading'] + 10) % 360
+        state['heading'] = (state['heading'] + 1) % 360
     
     return state
 
@@ -394,6 +401,8 @@ def render_telemetry(state: dict):
     h = state['height']
     vs = state['vy']
     hs = state['vx']
+    ax = state.get('ax', 0)
+    ay = state.get('ay', 0)
     g = state['gravity']
     ta = state['total_acc']
     thr_g = state['thrust_g']
@@ -438,9 +447,14 @@ def render_telemetry(state: dict):
     if vs >= 0:
         vs_str = f"+{vs_str}"
     vs_color = color(vs, -5, -10)
-    lines.append(f"| VERTICAL SPEED:   {vs_color}{vs_str:>10} m/s{RESET}                    |")
+    vaccel_color = "\033[92m" if ay > 0 else "\033[91m" if ay < 0 else "\033[0m"
+    vaccel_str = f"{'+' if ay > 0 else ''}{format_number(ay, 1)}"
+    lines.append(f"| VERTICAL SPEED | ACC: {vs_color}{vs_str:>10} m/s{RESET}  | {vaccel_color}{vaccel_str:>9} m/s²{RESET}     |")
     
-    lines.append(f"| HORIZONTAL SPEED: {format_number(abs(hs), 1):>10} m/s                       |")
+    hs_str = format_number(abs(hs), 1)
+    haccel_color = "\033[92m" if ax > 0 else "\033[91m" if ax < 0 else "\033[0m"
+    haccel_str = f"{'+' if ax > 0 else ''}{format_number(ax, 1)}"
+    lines.append(f"| HORIZONTAL SPEED | ACC: {hs_str:>10} m/s    | {haccel_color}{haccel_str:>9} m/s²{RESET}     |")
     
     accel_g = ta / 9.81
     accel_color = color(accel_g, 2, 4)
@@ -452,6 +466,11 @@ def render_telemetry(state: dict):
     lines.append(f"| THRUST:            {thrust_color}{thr_g:>7.2f} G ({state['thrust_acc']:>6.1f} m/s²){RESET}   |  {thrust_dir:>3} deg |")
     
     lines.append(f"| GRAVITY:           {format_number(g, 2):>10} m/s²         |  {state['gravity_dir']:>3} deg |")
+    
+    # Centrifugal acceleration
+    cf = state.get('centrifugal_acc', 0)
+    cf_color = "\033[92m" if cf > 0 else "\033[0m"
+    lines.append(f"| CENTRIFUGAL:       {cf_color}{format_number(cf, 2):>10} m/s²{RESET}                       |")
     
     # Show APOGEE only for suborbital (ascending/ballistic)
     hud_mode = state.get('hud_mode', 'suborbital')
@@ -514,6 +533,11 @@ def render_telemetry(state: dict):
     else:
         lines.append(f"| Status: {'FLYING' if h > 0 else 'GROUND'}")
     lines.append("+-----------------------------------------------------------+")
+    
+    # Pilot guidance
+    guidance = get_pilot_guidance(state)
+    lines.append(f"| PILOT GUIDANCE: {guidance}")
+    lines.append("=" * 60)
     
     print("\n".join(lines))
 
